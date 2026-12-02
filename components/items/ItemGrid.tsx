@@ -5,6 +5,7 @@ import EmptyState from "../common/EmptyState";
 
 interface ItemGridProps {
   items: Item[];
+  columns?: 3 | 4;
   emptyTitle?: string;
   emptyDescription?: string;
   onClearFilters?: () => void;
@@ -12,13 +13,14 @@ interface ItemGridProps {
 
 export const ItemGrid: React.FC<ItemGridProps> = ({
   items,
-  emptyTitle = "No items found",
-  emptyDescription = "No items match your selected filters. Please adjust them and try again.",
+  columns = 4,
+  emptyTitle = "No listings found",
+  emptyDescription = "There are no reported items matching your criteria.",
   onClearFilters,
 }) => {
   if (items.length === 0) {
     return (
-      <div className="py-12">
+      <div className="py-16 text-center border border-[#E5E0D8] bg-white p-8">
         <EmptyState
           title={emptyTitle}
           description={emptyDescription}
@@ -29,10 +31,14 @@ export const ItemGrid: React.FC<ItemGridProps> = ({
     );
   }
 
+  const gridClass = columns === 3
+    ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+    : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6";
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-      {items.map((item) => (
-        <ItemCard key={item.id} item={item} />
+    <div className={gridClass}>
+      {items.map((item, idx) => (
+        <ItemCard key={item.id} item={item} index={idx} />
       ))}
     </div>
   );

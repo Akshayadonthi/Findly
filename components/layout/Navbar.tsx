@@ -1,26 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Search,
-  PlusCircle,
-  LogIn,
   Menu,
   X,
   LogOut,
   User as UserIcon,
   LayoutDashboard,
-  Package,
-  Bookmark,
   MessageSquare,
-  ShieldCheck,
-  ShieldAlert,
-  Bell
+  Bell,
+  ShieldCheck
 } from "lucide-react";
 import Logo from "./Logo";
-import Button from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import { getInitials } from "@/lib/utils";
 import { dbService } from "@/lib/db";
@@ -36,14 +29,14 @@ export const Navbar: React.FC = () => {
 
   const { user, signOut } = useAuth();
   
-  React.useEffect(() => {
+  useEffect(() => {
     setMounted(true);
   }, []);
 
   const currentUser = mounted ? user : null;
   const role = currentUser?.role || "user";
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!user) return;
     const fetchUnread = async () => {
       try {
@@ -58,308 +51,250 @@ export const Navbar: React.FC = () => {
     return () => clearInterval(interval);
   }, [user, showNotifDrawer]);
 
-  const navLinks = [
-    { name: "Browse Lost", href: "/lost" },
-    { name: "Browse Found", href: "/found" },
-    { name: "How It Works", href: "/how-it-works" },
-    { name: "Safety", href: "/safety" },
-  ];
-
-  const isActive = (path: string) => pathname === path;
-
   const handleSignOut = () => {
     signOut();
     setShowDropdown(false);
     setIsOpen(false);
   };
 
+  const isActive = (path: string) => pathname === path;
+
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-neutral-100 bg-white/80 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full bg-[#FAF7F2]/95 backdrop-blur-xs border-b border-[#E5E0D8]/60 transition-colors">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between gap-4">
+        <div className="flex h-16 items-center justify-between">
           
-          {/* Logo */}
-          <div className="flex-shrink-0">
+          {/* Brand Logo */}
+          <div className="flex items-center">
             <Logo size="md" />
           </div>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.name}
-                href={link.href}
-                className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                  isActive(link.href)
-                    ? "text-primary-600 bg-primary-50/50"
-                    : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50"
-                }`}
-              >
-                {link.name}
-              </Link>
-            ))}
-
-            {currentUser && (
-              <Link
-                href="/messages"
-                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors flex items-center gap-1.5 ${
-                  isActive("/messages")
-                    ? "text-primary-600 bg-primary-50/50"
-                    : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50"
-                }`}
-              >
-                <MessageSquare className="h-4 w-4" /> Messages
-              </Link>
-            )}
-          </nav>
-
-          {/* Desktop Actions */}
-          <div className="hidden md:flex items-center gap-2 relative">
-            <Link href="/search">
-              <Button variant="ghost" size="sm" className="h-10 w-10 !p-0 rounded-full">
-                <Search className="h-5 w-5 text-neutral-600" />
-              </Button>
+          <nav className="hidden md:flex items-center gap-6 lg:gap-8 text-sm">
+            <Link
+              href="/lost"
+              className={`transition-colors ${
+                isActive("/lost") || isActive("/browse")
+                  ? "text-neutral-900 font-semibold"
+                  : "text-neutral-700 hover:text-neutral-900 font-normal"
+              }`}
+            >
+              Browse
             </Link>
 
-            {/* Authenticated State */}
+            <Link
+              href="/#how-it-works"
+              className="text-neutral-700 hover:text-neutral-900 transition-colors font-normal"
+            >
+              How it works
+            </Link>
+
+            {currentUser && (
+              <>
+                <Link
+                  href="/dashboard"
+                  className={`transition-colors ${
+                    isActive("/dashboard")
+                      ? "text-neutral-900 font-semibold"
+                      : "text-neutral-700 hover:text-neutral-900 font-normal"
+                  }`}
+                >
+                  Dashboard
+                </Link>
+
+                <Link
+                  href="/messages"
+                  className={`transition-colors ${
+                    isActive("/messages")
+                      ? "text-neutral-900 font-semibold"
+                      : "text-neutral-700 hover:text-neutral-900 font-normal"
+                  }`}
+                >
+                  Messages
+                </Link>
+              </>
+            )}
+
+            {/* Post an item CTA Button */}
+            <Link
+              href="/report"
+              className="bg-[#18181B] hover:bg-neutral-800 text-white font-medium px-4 py-2 rounded text-sm transition-colors shadow-xs"
+            >
+              Post an item
+            </Link>
+
+            {/* User State */}
             {currentUser ? (
-              <div className="flex items-center gap-2 relative">
-                {/* Notification Bell Button */}
+              <div className="flex items-center gap-3 relative ml-1">
+                {/* Notification Bell */}
                 <button
                   type="button"
                   onClick={() => setShowNotifDrawer(true)}
-                  className="relative p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-full transition-colors"
+                  className="relative p-1.5 text-neutral-600 hover:text-neutral-900 transition-colors"
                   title="Notifications"
                 >
-                  <Bell className="h-5 w-5" />
+                  <Bell className="h-4 w-4" />
                   {unreadNotifCount > 0 && (
-                    <span className="absolute top-1 right-1 h-4 w-4 bg-danger-600 text-white font-bold text-[10px] rounded-full flex items-center justify-center shadow-xs animate-pulse">
-                      {unreadNotifCount > 9 ? "9+" : unreadNotifCount}
-                    </span>
+                    <span className="absolute top-0 right-0 h-2 w-2 bg-[#C83C23] rounded-full"></span>
                   )}
                 </button>
 
+                {/* Avatar / Profile Dropdown */}
                 <div className="relative">
                   <button
                     onClick={() => setShowDropdown(!showDropdown)}
-                    className="h-10 w-10 rounded-full bg-primary-100 border border-primary-200/50 flex items-center justify-center font-bold text-primary-700 text-sm focus:outline-none hover:bg-primary-200 transition-colors"
+                    className="h-8 w-8 rounded-full bg-neutral-900 text-white text-xs font-semibold flex items-center justify-center hover:bg-neutral-800 transition-colors"
                   >
                     {getInitials(currentUser.name)}
                   </button>
 
-                {/* Desktop Dropdown */}
-                {showDropdown && (
-                  <div className="absolute right-0 mt-2.5 w-60 bg-white border border-neutral-100 rounded-2xl shadow-xl py-2 z-50 animate-scale-in">
-                    <div className="px-4 py-2 border-b border-neutral-50">
-                      <p className="text-sm font-bold text-neutral-800 truncate">{currentUser.name}</p>
-                      <p className="text-[10px] text-neutral-400 font-semibold uppercase">Role: {role}</p>
-                    </div>
-                    
-                    <div className="py-1 border-b border-neutral-50">
+                  {showDropdown && (
+                    <div className="absolute right-0 mt-2 w-52 bg-white rounded-md border border-[#E5E0D8] shadow-lg py-1.5 z-50 text-xs">
+                      <div className="px-3 py-2 border-b border-neutral-100">
+                        <p className="font-semibold text-neutral-900 truncate">{currentUser.name}</p>
+                        <p className="text-neutral-400 truncate text-[11px]">{currentUser.email}</p>
+                      </div>
+
                       <Link
                         href="/dashboard"
                         onClick={() => setShowDropdown(false)}
-                        className="px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 flex items-center gap-2"
+                        className="flex items-center gap-2 px-3 py-2 text-neutral-700 hover:bg-neutral-50 transition-colors"
                       >
-                        <LayoutDashboard className="h-3.5 w-3.5 text-neutral-400" />
-                        Dashboard
+                        <LayoutDashboard className="h-3.5 w-3.5" /> Dashboard
                       </Link>
 
                       <Link
                         href="/messages"
                         onClick={() => setShowDropdown(false)}
-                        className="px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 flex items-center gap-2"
+                        className="flex items-center gap-2 px-3 py-2 text-neutral-700 hover:bg-neutral-50 transition-colors"
                       >
-                        <MessageSquare className="h-3.5 w-3.5 text-neutral-400" />
-                        Messages Hub
+                        <MessageSquare className="h-3.5 w-3.5" /> Messages
                       </Link>
 
-                      {(role === "admin" || role === "moderator") && (
-                        <Link
-                          href="/moderator"
-                          onClick={() => setShowDropdown(false)}
-                          className="px-4 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 flex items-center gap-2"
-                        >
-                          <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                          Moderator Center
-                        </Link>
-                      )}
+                      <Link
+                        href="/profile"
+                        onClick={() => setShowDropdown(false)}
+                        className="flex items-center gap-2 px-3 py-2 text-neutral-700 hover:bg-neutral-50 transition-colors"
+                      >
+                        <UserIcon className="h-3.5 w-3.5" /> My Profile
+                      </Link>
 
                       {role === "admin" && (
                         <Link
                           href="/admin"
                           onClick={() => setShowDropdown(false)}
-                          className="px-4 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-50 flex items-center gap-2"
+                          className="flex items-center gap-2 px-3 py-2 text-[#C83C23] font-medium hover:bg-neutral-50 transition-colors"
                         >
-                          <ShieldCheck className="h-3.5 w-3.5 text-primary-600" />
-                          Admin Portal
+                          <ShieldCheck className="h-3.5 w-3.5" /> Admin Panel
                         </Link>
                       )}
 
-                      <Link
-                        href="/my-items"
-                        onClick={() => setShowDropdown(false)}
-                        className="px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 flex items-center gap-2"
-                      >
-                        <Package className="h-3.5 w-3.5 text-neutral-400" />
-                        My Items
-                      </Link>
-                      <Link
-                        href="/saved"
-                        onClick={() => setShowDropdown(false)}
-                        className="px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 flex items-center gap-2"
-                      >
-                        <Bookmark className="h-3.5 w-3.5 text-neutral-400" />
-                        Saved Items
-                      </Link>
-                      <Link
-                        href="/profile"
-                        onClick={() => setShowDropdown(false)}
-                        className="px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 flex items-center gap-2"
-                      >
-                        <UserIcon className="h-3.5 w-3.5 text-neutral-400" />
-                        Profile
-                      </Link>
-                    </div>
+                      <div className="border-t border-neutral-100 mt-1"></div>
 
-                    <button
-                      onClick={handleSignOut}
-                      className="w-full text-left px-4 py-2 text-xs text-danger-600 hover:bg-danger-50 font-semibold flex items-center gap-2 transition-colors mt-1"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      Sign Out
-                    </button>
-                  </div>
-                )}
+                      <button
+                        onClick={handleSignOut}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-neutral-600 hover:bg-neutral-50 text-left transition-colors"
+                      >
+                        <LogOut className="h-3.5 w-3.5" /> Sign out
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
-              <Link href="/login">
-                <Button variant="ghost" size="sm" className="gap-2 text-neutral-700">
-                  <LogIn className="h-4 w-4" />
-                  Login
-                </Button>
+              <Link
+                href="/login"
+                className="text-neutral-900 font-medium hover:underline text-sm transition-colors"
+              >
+                Sign in
               </Link>
             )}
+          </nav>
 
-            <div className="h-4 w-px bg-neutral-200 mx-1"></div>
-
-            <Link href="/report/found">
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-neutral-200 text-neutral-700 text-xs font-semibold rounded-xl"
-              >
-                Report Found
-              </Button>
-            </Link>
-
-            <Link href="/report/lost">
-              <Button
-                variant="primary"
-                size="sm"
-                className="gap-1.5 text-xs font-semibold rounded-xl"
-              >
-                <PlusCircle className="h-4 w-4" />
-                Report Lost
-              </Button>
-            </Link>
-          </div>
-
-          {/* Mobile Hamburger menu button */}
+          {/* Mobile Menu Button */}
           <div className="flex md:hidden items-center gap-2">
-            <Link href="/search">
-              <Button variant="ghost" size="sm" className="h-9 w-9 !p-0 rounded-full">
-                <Search className="h-4 w-4 text-neutral-600" />
-              </Button>
+            <Link
+              href="/report"
+              className="bg-[#18181B] text-white text-xs font-medium px-3 py-1.5 rounded"
+            >
+              Post item
             </Link>
+
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className="inline-flex items-center justify-center p-2 rounded-xl text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none transition-colors"
+              className="p-1.5 text-neutral-700 hover:text-neutral-900"
+              aria-label="Toggle Menu"
             >
-              {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+              {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
 
         </div>
       </div>
 
-      {/* Mobile Dropdown Panel */}
+      {/* Mobile Drawer */}
       {isOpen && (
-        <div className="md:hidden border-t border-neutral-100 bg-white px-4 py-4 space-y-3 shadow-lg animate-slide-down">
-          {currentUser && (
-            <div className="flex items-center gap-3 p-3 bg-neutral-50 rounded-2xl border border-neutral-100/50">
-              <div className="h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center font-bold text-primary-700 text-sm">
-                {getInitials(currentUser.name)}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-neutral-800 truncate">{currentUser.name}</p>
-                <p className="text-[10px] text-neutral-400 font-semibold uppercase">Role: {role}</p>
-              </div>
-            </div>
-          )}
+        <div className="md:hidden border-t border-[#E5E0D8] bg-[#FAF7F2] px-4 py-4 space-y-3 text-sm">
+          <Link
+            href="/lost"
+            onClick={() => setIsOpen(false)}
+            className="block py-1.5 text-neutral-800 font-medium"
+          >
+            Browse Listings
+          </Link>
 
-          <div className="space-y-1">
-            {navLinks.map((link) => (
+          <Link
+            href="/#how-it-works"
+            onClick={() => setIsOpen(false)}
+            className="block py-1.5 text-neutral-800 font-medium"
+          >
+            How it works
+          </Link>
+
+          {currentUser ? (
+            <>
               <Link
-                key={link.name}
-                href={link.href}
+                href="/dashboard"
                 onClick={() => setIsOpen(false)}
-                className={`block px-4 py-2.5 rounded-xl text-base font-medium transition-colors ${
-                  isActive(link.href)
-                    ? "text-primary-600 bg-primary-50/50"
-                    : "text-neutral-600 hover:bg-neutral-50"
-                }`}
+                className="block py-1.5 text-neutral-800 font-medium"
               >
-                {link.name}
+                Dashboard
               </Link>
-            ))}
 
-            {currentUser && (
-              <>
-                <Link
-                  href="/messages"
-                  onClick={() => setIsOpen(false)}
-                  className="block px-4 py-2.5 rounded-xl text-base font-medium text-neutral-600 hover:bg-neutral-50"
-                >
-                  Messages Hub
-                </Link>
-                {(role === "admin" || role === "moderator") && (
-                  <Link
-                    href="/moderator"
-                    onClick={() => setIsOpen(false)}
-                    className="block px-4 py-2.5 rounded-xl text-base font-semibold text-amber-700 hover:bg-amber-50"
-                  >
-                    Moderator Center
-                  </Link>
-                )}
-                {role === "admin" && (
-                  <Link
-                    href="/admin"
-                    onClick={() => setIsOpen(false)}
-                    className="block px-4 py-2.5 rounded-xl text-base font-semibold text-primary-700 hover:bg-primary-50"
-                  >
-                    Admin Portal
-                  </Link>
-                )}
-                <Link
-                  href="/dashboard"
-                  onClick={() => setIsOpen(false)}
-                  className="block px-4 py-2.5 rounded-xl text-base font-medium text-neutral-600 hover:bg-neutral-50"
-                >
-                  Dashboard
-                </Link>
-              </>
-            )}
-          </div>
+              <Link
+                href="/messages"
+                onClick={() => setIsOpen(false)}
+                className="block py-1.5 text-neutral-800 font-medium"
+              >
+                Messages
+              </Link>
+
+              <button
+                onClick={handleSignOut}
+                className="block py-1.5 text-neutral-500 font-medium text-left"
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              onClick={() => setIsOpen(false)}
+              className="block py-1.5 text-neutral-900 font-semibold"
+            >
+              Sign in
+            </Link>
+          )}
         </div>
       )}
 
-      {/* Notification Drawer Panel */}
-      <NotificationDrawer
-        isOpen={showNotifDrawer}
-        onClose={() => setShowNotifDrawer(false)}
-      />
+      {/* Notification Drawer */}
+      {currentUser && (
+        <NotificationDrawer
+          isOpen={showNotifDrawer}
+          onClose={() => setShowNotifDrawer(false)}
+        />
+      )}
     </header>
   );
 };

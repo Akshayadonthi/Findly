@@ -3,59 +3,35 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import {
-  MapPin,
-  Calendar,
-  Bookmark,
-  BookmarkCheck,
-  Share2,
-  AlertTriangle,
-  UserCheck,
-  ChevronLeft,
-  Info,
-  DollarSign,
-  Tag,
-  ShieldCheck,
-  CheckCircle2,
-  MessageSquare,
-  Phone,
-  X
-} from "lucide-react";
-import Badge from "@/components/ui/badge";
-import Button from "@/components/ui/button";
-import ImageGallery from "@/components/items/ImageGallery";
-import { ItemDetailsSkeleton } from "@/components/common/LoadingSkeleton";
-import EmptyState from "@/components/common/EmptyState";
+import { ArrowLeft, MessageCircle, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { dbService } from "@/lib/db";
 import { useAuth } from "@/lib/auth-context";
-import { formatDate, getInitials } from "@/lib/utils";
 import { Item } from "@/types";
-import ShareModal from "@/components/items/ShareModal";
 
-export default function DynamicItemPage() {
+const PASTEL_COLORS = [
+  "#EAE3D2", // Sand
+  "#D5DDD6", // Sage
+  "#D2D9E2", // Soft Blue
+  "#DFD8DD", // Dusty Mauve
+];
+
+export default function ItemDetailPage() {
   const { id } = useParams() as { id: string };
   const router = useRouter();
   const { user } = useAuth();
 
   const [item, setItem] = useState<Item | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaved, setIsSaved] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [isStartingChat, setIsStartingChat] = useState(false);
-
-  const [showClaimNoticeModal, setShowClaimNoticeModal] = useState(false);
-  const [showShareModal, setShowShareModal] = useState(false);
+  const [claimAnswer, setClaimAnswer] = useState("");
+  const [isSubmittingClaim, setIsSubmittingClaim] = useState(false);
+  const [claimSuccess, setClaimSuccess] = useState(false);
 
   useEffect(() => {
-    const fetchItemData = async () => {
+    const fetchItem = async () => {
       setIsLoading(true);
       try {
-        const itemData = await dbService.getItemById(id, user?.id);
-        if (itemData) {
-          setItem(itemData);
-          setIsSaved(itemData.isSaved || false);
-        }
+        const data = await dbService.getItemById(id, user?.id);
+        setItem(data);
       } catch (err) {
         console.error("Error loading item details:", err);
       } finally {
@@ -63,331 +39,263 @@ export default function DynamicItemPage() {
       }
     };
 
-    fetchItemData();
+    if (id) fetchItem();
   }, [id, user]);
 
-  const handleSaveToggle = async () => {
+  const handleClaimSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!claimAnswer.trim() || !item) return;
+
     if (!user) {
-      router.push(`/login?redirect=/item/${id}`);
+      router.push(`/login?redirect=/item/${item.id}`);
       return;
     }
-    if (!item) return;
 
-    const nextState = !isSaved;
-    setIsSaved(nextState);
-    setIsSaving(true);
+    setIsSubmittingClaim(true);
     try {
-      if (nextState) {
-        await dbService.saveItem(item.id, user.id);
-      } else {
-        await dbService.unsaveItem(item.id, user.id);
-      }
+      await dbService.createClaim(item.id, user.id, claimAnswer.trim());
+      setClaimSuccess(true);
+      setClaimAnswer("");
     } catch (err) {
-      console.error("Save error:", err);
-      setIsSaved(!nextState);
+      console.error("Claim error:", err);
     } finally {
-      setIsSaving(false);
+      setIsSubmittingClaim(false);
     }
   };
 
-  const handleShare = () => {
-    setShowShareModal(true);
-  };
-
-  const handleStartChat = async () => {
-    if (!user) {
-      router.push(`/login?redirect=/item/${id}`);
-      return;
-    }
+  const openWhatsApp = () => {
     if (!item) return;
-    setIsStartingChat(true);
-    try {
-      const conv = await dbService.getOrCreateConversation(item.id, user.id, item.reporter.id);
-      router.push(`/messages/${conv.id}`);
-    } catch (err: unknown) {
-      console.error("Error starting chat:", err);
-    } finally {
-      setIsStartingChat(false);
-    }
-  };
-
-  const handleWhatsAppChat = () => {
-    if (!item) return;
-    const itemType = item.type || (item.status === "found" ? "found" : "lost");
-    const currentUrl = typeof window !== "undefined" ? window.location.href : "";
-
-    let rawPhone = item.whatsappNumber || item.phoneNumber || "";
-    let cleanPhone = rawPhone.replace(/[^\d+]/g, "");
-
-    if (cleanPhone && !cleanPhone.startsWith("+") && cleanPhone.length === 10) {
-      cleanPhone = "91" + cleanPhone;
-    } else if (cleanPhone.startsWith("+")) {
-      cleanPhone = cleanPhone.substring(1);
-    }
-
-    const text = encodeURIComponent(
-      `Hi ${item.reporter.name.split(" ")[0]}! I saw your ${itemType} item listing for "${item.title}" on Findly: ${currentUrl}`
-    );
-
-    if (cleanPhone) {
-      window.open(`https://wa.me/${cleanPhone}?text=${text}`, "_blank");
-    } else {
-      window.open(`https://wa.me/?text=${text}`, "_blank");
-    }
+    const phone = item.whatsappNumber || item.phoneNumber;
+    const cleanPhone = phone ? phone.replace(/[^0-9]/g, "") : "";
+    const msg = encodeURIComponent(`Hi! I saw your post on Findly regarding "${item.title}". Is it still available?`);
+    const url = cleanPhone ? `https://wa.me/${cleanPhone}?text=${msg}` : `https://wa.me/?text=${msg}`;
+    window.open(url, "_blank");
   };
 
   if (isLoading) {
     return (
-      <div className="py-8 md:py-12 bg-neutral-50 min-h-screen">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-          <ItemDetailsSkeleton />
-        </div>
+      <div className="py-24 text-center bg-[#FAF7F2] min-h-screen">
+        <p className="text-xs font-mono uppercase tracking-widest text-neutral-400">LOADING LISTING DETAILS...</p>
       </div>
     );
   }
 
   if (!item) {
     return (
-      <div className="py-12 bg-neutral-50 min-h-screen">
-        <EmptyState
-          title="Item not found"
-          description="The listing you are looking for does not exist or may have been deleted."
-          actionLabel="Back to Browse"
-          onAction={() => router.push("/lost")}
-        />
+      <div className="py-24 text-center bg-[#FAF7F2] min-h-screen space-y-4">
+        <h1 className="text-2xl font-bold text-neutral-900">Listing Not Found</h1>
+        <p className="text-sm text-neutral-500">This item may have been removed or resolved.</p>
+        <Link href="/lost" className="inline-block text-xs font-mono tracking-wider uppercase underline">
+          &larr; BACK TO LISTINGS
+        </Link>
       </div>
     );
   }
 
-  const itemType = item.type || (item.status === "found" ? "found" : "lost");
-  const isReporter = user?.id === item.reporter.id;
-  const isReturned = item.status === "returned";
+  const isFound = (item.type || item.status) === "found";
+  const itemNumber = item.id.replace(/\D/g, "").slice(-4) || "0412";
+  const pastelBg = PASTEL_COLORS[Math.abs(item.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0)) % PASTEL_COLORS.length];
+  const primaryImage = item.imageUrl || (item.images && item.images.length > 0 ? item.images[0].publicUrl : undefined);
+
+  // Extract verification prompt
+  const verificationQuestion = item.additionalNotes?.includes("Verification:")
+    ? item.additionalNotes.replace("Verification:", "").trim()
+    : "What identifying details or marks does this item have?";
+
+  const locationName = item.area || item.location || item.city || "Main Area";
 
   return (
-    <div className="py-8 md:py-12 bg-neutral-50 min-h-screen pb-24 md:pb-12">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-6">
+    <div className="py-10 md:py-14 bg-[#FAF7F2] min-h-screen">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
         
         {/* Back Link */}
         <div>
           <Link
-            href={itemType === "lost" ? "/lost" : "/found"}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-500 hover:text-neutral-900 transition-colors"
+            href="/lost"
+            className="inline-flex items-center gap-1.5 text-xs font-mono tracking-widest uppercase text-neutral-500 hover:text-neutral-900 transition-colors"
           >
-            <ChevronLeft className="h-4 w-4" />
-            Back to {itemType === "lost" ? "Lost Feed" : "Found Feed"}
+            &larr; BACK TO LISTINGS
           </Link>
         </div>
 
-        {/* Details Card */}
-        <div className="bg-white border border-neutral-100 rounded-3xl p-6 md:p-8 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-8">
+        {/* 2-Column Main Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           
-          {/* Column 1: Image Gallery */}
-          <div className="md:col-span-5 space-y-4">
-            <ImageGallery
-              images={item.images}
-              fallbackCategory={item.category}
-              title={item.title}
-            />
+          {/* Left Column: Photos & Location Box */}
+          <div className="lg:col-span-6 space-y-4">
+            
+            {/* Hero Photo Box */}
+            <div
+              className="relative w-full h-80 sm:h-96 border border-[#E5E0D8] rounded-xs overflow-hidden flex flex-col justify-between p-4"
+              style={{ backgroundColor: primaryImage ? "#F0EDE6" : pastelBg }}
+            >
+              <span className="text-xs font-mono tracking-widest text-neutral-600 uppercase">
+                NO. {itemNumber}
+              </span>
 
-            {/* Status indicators */}
-            <div className="flex flex-wrap gap-2">
-              <Badge variant={itemType === "lost" ? "lost" : "found"}>
-                {itemType === "lost" ? "Lost Item" : "Found Item"}
-              </Badge>
-              {isReturned && (
-                <span className="bg-success-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Item Returned
+              {primaryImage && (
+                <img
+                  src={primaryImage}
+                  alt={item.title}
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+              )}
+            </div>
+
+            {/* Thumbnails Row */}
+            <div className="grid grid-cols-3 gap-3">
+              {[0, 1, 2].map((idx) => {
+                const img = item.images && item.images[idx] ? item.images[idx].publicUrl : null;
+                const thumbColor = PASTEL_COLORS[(idx + 1) % PASTEL_COLORS.length];
+                return (
+                  <div
+                    key={idx}
+                    className="h-24 border border-[#E5E0D8] rounded-xs overflow-hidden relative"
+                    style={{ backgroundColor: img ? "#F0EDE6" : thumbColor }}
+                  >
+                    {img && (
+                      <img src={img} alt="thumbnail" className="w-full h-full object-cover" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Location Map Box */}
+            <div className="relative w-full h-36 bg-[#E8E2D5] border border-[#D5CEBF] rounded-xs overflow-hidden p-4 flex items-end">
+              <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#18181B_1px,transparent_1px)] [background-size:16px_16px]" />
+              
+              {/* Center Pin */}
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+                <div className="h-3 w-3 rounded-full bg-[#C83C23] border border-white ring-4 ring-[#C83C23]/20" />
+              </div>
+
+              <span className="relative z-10 text-[10px] font-mono tracking-widest uppercase text-neutral-600">
+                {locationName.toUpperCase()}
+              </span>
+            </div>
+
+          </div>
+
+          {/* Right Column: Listing Details & Claim Card */}
+          <div className="lg:col-span-6 space-y-6">
+            
+            {/* Status Badge */}
+            <div>
+              {isFound ? (
+                <span className="bg-[#18181B] text-white text-[11px] font-bold px-2.5 py-1 tracking-wider uppercase inline-block">
+                  FOUND
+                </span>
+              ) : (
+                <span className="border border-[#C83C23] text-[#C83C23] text-[11px] font-bold px-2.5 py-1 tracking-wider uppercase inline-block bg-white">
+                  LOST
                 </span>
               )}
             </div>
-          </div>
 
-          {/* Column 2: Details & Actions */}
-          <div className="md:col-span-7 flex flex-col justify-between space-y-6">
-            <div className="space-y-4">
-              
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="default">{item.category}</Badge>
-                {item.color && <Badge variant="outline">Color: {item.color}</Badge>}
-                {item.brand && <Badge variant="outline">Brand: {item.brand}</Badge>}
-                {item.model && <Badge variant="outline">Model: {item.model}</Badge>}
+            {/* Title */}
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-neutral-900 tracking-tight leading-tight">
+              {item.title}
+            </h1>
+
+            {/* Description */}
+            <p className="text-sm text-neutral-600 leading-relaxed">
+              {item.description}
+            </p>
+
+            {/* Metadata Table */}
+            <div className="border-t border-[#E5E0D8] pt-4 space-y-3 text-sm">
+              <div className="grid grid-cols-3 py-1 border-b border-neutral-100">
+                <span className="text-xs font-mono uppercase text-neutral-400">PLACE</span>
+                <span className="col-span-2 text-neutral-900 font-medium">{item.location || item.city}</span>
               </div>
 
-              <h1 className="text-2xl md:text-3xl font-extrabold text-neutral-900 leading-tight">
-                {item.title}
-              </h1>
-
-              {/* Reward pill if available */}
-              {item.reward && item.reward > 0 && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs font-bold">
-                  <DollarSign className="h-4 w-4 text-amber-600" />
-                  <span>Finder Reward Offered: ₹{item.reward}</span>
-                </div>
-              )}
-
-              {/* Location and Date Specs */}
-              <div className="grid grid-cols-2 gap-4 bg-neutral-50 p-4 border border-neutral-100 rounded-2xl text-xs font-semibold text-neutral-600">
-                <div className="space-y-1">
-                  <span className="text-[10px] text-neutral-400 uppercase tracking-wider">Approximate Location</span>
-                  <div className="flex items-center gap-1.5 text-neutral-800">
-                    <MapPin className="h-4 w-4 text-primary-500 shrink-0" />
-                    <span>{item.city ? `${item.city}, ${item.area}` : item.location}</span>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[10px] text-neutral-400 uppercase tracking-wider">Date Reported</span>
-                  <div className="flex items-center gap-1.5 text-neutral-800">
-                    <Calendar className="h-4 w-4 text-primary-500 shrink-0" />
-                    <span>{formatDate(item.date)}</span>
-                  </div>
-                </div>
+              <div className="grid grid-cols-3 py-1 border-b border-neutral-100">
+                <span className="text-xs font-mono uppercase text-neutral-400">DATE</span>
+                <span className="col-span-2 text-neutral-900 font-medium">
+                  {item.date ? new Date(item.date).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : "Recent"}
+                </span>
               </div>
 
-              {/* Description */}
-              <div className="space-y-1.5">
-                <h4 className="text-sm font-bold text-neutral-900">Description</h4>
-                <p className="text-sm text-neutral-600 leading-relaxed whitespace-pre-line">
-                  {item.description}
+              <div className="grid grid-cols-3 py-1 border-b border-neutral-100">
+                <span className="text-xs font-mono uppercase text-neutral-400">CATEGORY</span>
+                <span className="col-span-2 text-neutral-900 font-medium">{item.category}</span>
+              </div>
+
+              <div className="grid grid-cols-3 py-1 border-b border-neutral-100">
+                <span className="text-xs font-mono uppercase text-neutral-400">STATUS</span>
+                <span className="col-span-2 text-neutral-900 font-medium capitalize">{item.status}</span>
+              </div>
+            </div>
+
+            {/* "Is this yours?" Verification Claim Card */}
+            <div className="bg-white border border-[#E5E0D8] rounded p-6 shadow-xs space-y-4">
+              <div>
+                <h3 className="text-lg font-bold text-neutral-900">Is this yours?</h3>
+                <p className="text-xs text-neutral-500 leading-relaxed mt-1">
+                  Answer the finder&apos;s question. Contact details are shared after they approve.
                 </p>
               </div>
 
-              {/* Additional Specs */}
-              {(item.identifyingFeatures || item.additionalNotes) && (
-                <div className="space-y-2 border-t border-neutral-100 pt-3 text-xs text-neutral-600">
-                  {item.identifyingFeatures && (
-                    <div>
-                      <strong className="text-neutral-800">Identifying Features: </strong>
-                      {item.identifyingFeatures}
-                    </div>
-                  )}
-                  {item.additionalNotes && (
-                    <div>
-                      <strong className="text-neutral-800">Additional Notes: </strong>
-                      {item.additionalNotes}
-                    </div>
-                  )}
+              {claimSuccess ? (
+                <div className="p-4 bg-[#F1F9F5] border border-[#A7F3D0] rounded text-sm text-[#065F46] flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>Your claim response has been submitted to the reporter!</span>
                 </div>
+              ) : (
+                <form onSubmit={handleClaimSubmit} className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-mono tracking-wider uppercase text-neutral-500 mb-1.5 font-semibold">
+                      {verificationQuestion.toUpperCase()}
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={claimAnswer}
+                      onChange={(e) => setClaimAnswer(e.target.value)}
+                      placeholder="Describe unique details only the owner knows..."
+                      required
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5E0D8] rounded text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmittingClaim}
+                    className="w-full bg-[#18181B] hover:bg-neutral-800 text-white font-medium py-3 rounded text-sm transition-colors shadow-xs disabled:opacity-60"
+                  >
+                    {isSubmittingClaim ? "Submitting..." : "Submit claim"}
+                  </button>
+                </form>
               )}
 
-              {/* Reporter Information */}
-              <div className="flex items-center gap-3 pt-4 border-t border-neutral-100">
-                <div className="h-10 w-10 rounded-full bg-primary-100 border border-primary-200/50 flex items-center justify-center font-bold text-primary-700 text-sm">
-                  {getInitials(item.reporter.name)}
-                </div>
-                <div>
-                  <h5 className="text-sm font-bold text-neutral-800">
-                    {item.reporter.name}
-                  </h5>
-                  <p className="text-xs text-neutral-400">
-                    {isReporter ? "You (Reporter)" : "Reporter"} &bull; {item.reporter.memberSince}
-                  </p>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Actions & Contact Buttons */}
-            <div className="pt-6 border-t border-neutral-100 flex flex-col gap-3">
-              
-              {/* Prominent Contact Grid: Chat In-App + Chat on WhatsApp */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Primary In-App Messaging */}
-                <Button
-                  variant="primary"
-                  className="gap-2 rounded-xl text-xs font-bold shadow-sm py-3"
-                  isLoading={isStartingChat}
-                  onClick={handleStartChat}
-                >
-                  <MessageSquare className="h-4.5 w-4.5" />
-                  Chat In-App
-                </Button>
-
-                {/* Direct WhatsApp Contact */}
+              {/* Direct WhatsApp Contact Button */}
+              {(item.whatsappNumber || item.phoneNumber) && (
                 <button
                   type="button"
-                  onClick={handleWhatsAppChat}
-                  className="inline-flex items-center justify-center gap-2 py-3 px-4 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-xl text-xs font-bold transition-all shadow-md active:scale-98"
+                  onClick={openWhatsApp}
+                  className="w-full bg-[#25D366] hover:bg-[#20BA5C] text-white font-medium py-2.5 rounded text-sm flex items-center justify-center gap-2 transition-colors shadow-xs"
                 >
-                  <Phone className="h-4.5 w-4.5 fill-white" />
-                  Chat on WhatsApp
+                  <MessageCircle className="h-4 w-4" />
+                  <span>Chat directly via WhatsApp</span>
                 </button>
-              </div>
+              )}
+            </div>
 
-              <div className="flex gap-2 pt-1">
-                <Button
-                  variant="outline"
-                  className="flex-1 gap-2 rounded-xl text-xs font-semibold border-neutral-200"
-                  onClick={() => setShowClaimNoticeModal(true)}
-                >
-                  <UserCheck className="h-4 w-4 text-neutral-600" />
-                  {itemType === "lost" ? "I Found This Item" : "This Might Be Mine"}
-                </Button>
-
-                <Button
-                  variant="outline"
-                  className="rounded-xl !p-2.5 border-neutral-200"
-                  onClick={handleSaveToggle}
-                  disabled={isSaving}
-                  title="Save Item"
-                >
-                  {isSaved ? (
-                    <BookmarkCheck className="h-5 w-5 text-primary-600 fill-primary-600" />
-                  ) : (
-                    <Bookmark className="h-5 w-5 text-neutral-600" />
-                  )}
-                </Button>
-
-                <Button
-                  variant="outline"
-                  className="rounded-xl !p-2.5 relative border-neutral-200"
-                  onClick={handleShare}
-                  title="Share Listing"
-                >
-                  <Share2 className="h-5 w-5 text-neutral-600" />
-                  {copiedLink && (
-                    <span className="absolute -top-9 left-1/2 -translate-x-1/2 bg-neutral-900 text-white text-[10px] px-2 py-1 rounded-md animate-scale-in">
-                      Copied Link!
-                    </span>
-                  )}
-                </Button>
-              </div>
-
+            {/* Report listing link */}
+            <div className="pt-2">
+              <Link
+                href="/safety"
+                className="text-[11px] font-mono tracking-wider uppercase text-neutral-400 hover:text-neutral-900 transition-colors"
+              >
+                REPORT THIS LISTING
+              </Link>
             </div>
 
           </div>
+
         </div>
 
       </div>
-
-      {/* Verification Claim Modal */}
-      {showClaimNoticeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-scale-in text-center">
-            <div className="p-3 bg-primary-50 text-primary-600 rounded-full w-fit mx-auto border border-primary-100">
-              <ShieldCheck className="h-8 w-8" />
-            </div>
-            <h3 className="text-lg font-bold text-neutral-900">
-              Handover Verification Claim
-            </h3>
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              Use the <strong>Chat In-App</strong> or <strong>Chat on WhatsApp</strong> buttons to communicate with the reporter and verify details.
-            </p>
-            <Button variant="primary" className="w-full" onClick={() => setShowClaimNoticeModal(false)}>
-              Got It
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Social Share Modal */}
-      {item && (
-        <ShareModal
-          item={item}
-          isOpen={showShareModal}
-          onClose={() => setShowShareModal(false)}
-        />
-      )}
-
     </div>
   );
 }

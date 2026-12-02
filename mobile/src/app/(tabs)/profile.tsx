@@ -6,32 +6,31 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
-  FlatList,
   Alert,
 } from 'react-native';
-import { User as UserIcon, LogOut, ShieldCheck, Phone, MapPin, Package, CheckCircle } from 'lucide-react-native';
-import { auth } from '../../../lib/firebase';
+import { useRouter } from 'expo-router';
+import { User as UserIcon, LogOut, ShieldCheck, Phone, MapPin, Package, LogIn, Sparkles, CheckCircle } from 'lucide-react-native';
+import { useAuth } from '../../../lib/auth-context';
 import { mobileDbService } from '../../../lib/db';
 import { Item } from '../../../types';
 import { Colors } from '@/constants/theme';
 
 export default function ProfileScreen() {
-  const [user, setUser] = useState(auth.currentUser);
+  const router = useRouter();
+  const { user, signOut } = useAuth();
   const [myItems, setMyItems] = useState<Item[]>([]);
 
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((currUser) => {
-      setUser(currUser);
-      if (currUser) {
-        mobileDbService.getUserItems(currUser.uid).then(setMyItems);
-      }
-    });
-    return unsubscribe;
-  }, []);
+    if (user) {
+      mobileDbService.getUserItems(user.id).then(setMyItems);
+    } else {
+      setMyItems([]);
+    }
+  }, [user]);
 
   const handleSignOut = async () => {
     try {
-      await auth.signOut();
+      await signOut();
       Alert.alert('Signed Out', 'You have been signed out of Findly.');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error signing out.';
@@ -39,24 +38,45 @@ export default function ProfileScreen() {
     }
   };
 
+  if (!user) {
+    return (
+      <View style={styles.loggedOutContainer}>
+        <View style={styles.loggedOutCard}>
+          <View style={styles.iconCircle}>
+            <Sparkles size={32} color="#FFFFFF" />
+          </View>
+          <Text style={styles.loggedOutTitle}>Welcome to Findly</Text>
+          <Text style={styles.loggedOutSubtitle}>
+            Sign in to report lost or found items, chat with community members, and track your active reports.
+          </Text>
+
+          <TouchableOpacity style={styles.loginActionBtn} onPress={() => router.push('/auth')}>
+            <LogIn size={20} color="#FFFFFF" />
+            <Text style={styles.loginActionBtnText}>Sign In / Register</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Profile Card */}
       <View style={styles.profileCard}>
         <View style={styles.avatarCircle}>
-          {user?.photoURL ? (
-            <Image source={{ uri: user.photoURL }} style={styles.avatarImage} />
+          {user.avatarUrl ? (
+            <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} />
           ) : (
             <UserIcon size={36} color="#FFFFFF" />
           )}
         </View>
 
-        <Text style={styles.userName}>{user?.displayName || 'Findly User'}</Text>
-        <Text style={styles.userEmail}>{user?.email || 'Connected via Firebase Auth (findly-d3171)'}</Text>
+        <Text style={styles.userName}>{user.name}</Text>
+        <Text style={styles.userEmail}>{user.email || 'Connected Member'}</Text>
 
         <View style={styles.badgeContainer}>
           <ShieldCheck size={14} color={Colors.primary} />
-          <Text style={styles.badgeText}>Verified Community Member</Text>
+          <Text style={styles.badgeText}>{user.memberSince || 'Verified Member'}</Text>
         </View>
       </View>
 
@@ -102,7 +122,7 @@ export default function ProfileScreen() {
         ))
       )}
 
-      {/* Account Settings */}
+      {/* Account Preferences */}
       <Text style={styles.sectionTitle}>Preferences</Text>
 
       <View style={styles.settingCard}>
@@ -136,6 +156,63 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 40,
+  },
+  loggedOutContainer: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  loggedOutCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+    width: '100%',
+  },
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: Colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  loggedOutTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: Colors.text,
+    marginBottom: 8,
+  },
+  loggedOutSubtitle: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  loginActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 14,
+    gap: 10,
+  },
+  loginActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   profileCard: {
     backgroundColor: '#FFFFFF',

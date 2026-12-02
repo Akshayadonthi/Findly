@@ -3,23 +3,9 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  MessageSquare,
-  Search,
-  ChevronRight,
-  ShieldCheck,
-  Clock,
-  Laptop,
-  CheckCheck
-} from "lucide-react";
-import Button from "@/components/ui/button";
-import Badge from "@/components/ui/badge";
-import LoadingGrid from "@/components/common/LoadingSkeleton";
-import EmptyState from "@/components/common/EmptyState";
-import { Conversation } from "@/types";
+import { Conversation, Message, Item } from "@/types";
 import { useAuth } from "@/lib/auth-context";
 import { dbService } from "@/lib/db";
-import { formatDate, getInitials } from "@/lib/utils";
 
 export default function MessagesPage() {
   const router = useRouter();
@@ -27,7 +13,11 @@ export default function MessagesPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [activeItem, setActiveItem] = useState<Item | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [inputText, setInputText] = useState("");
+  const [isSending, setIsSending] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -41,6 +31,12 @@ export default function MessagesPage() {
       try {
         const data = await dbService.getConversations(user.id);
         setConversations(data);
+        if (data.length > 0) {
+          setActiveConvId(data[0].id);
+          setActiveItem(data[0].item || null);
+          const msgs = await dbService.getMessages(data[0].id);
+          setMessages(msgs);
+        }
       } catch (err) {
         console.error("Error loading conversations:", err);
       } finally {
@@ -51,138 +47,175 @@ export default function MessagesPage() {
     loadConversations();
   }, [user, authLoading, router]);
 
-  const filteredConversations = conversations.filter((conv) => {
-    const partnerName = conv.otherParticipant?.name || "";
-    const itemTitle = conv.item?.title || "";
-    const q = searchQuery.toLowerCase();
-    return partnerName.toLowerCase().includes(q) || itemTitle.toLowerCase().includes(q);
-  });
+  const handleSelectConv = async (conv: Conversation) => {
+    setActiveConvId(conv.id);
+    setActiveItem(conv.item || null);
+    try {
+      const msgs = await dbService.getMessages(conv.id);
+      setMessages(msgs);
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
-  if (authLoading || isLoading) {
-    return (
-      <div className="py-8 md:py-12 bg-neutral-50 min-h-screen">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
-          <LoadingGrid count={3} columns={1} />
-        </div>
-      </div>
-    );
-  }
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inputText.trim() || !activeConvId || !user) return;
 
-  if (!user) return null;
+    setIsSending(true);
+    try {
+      const sent = await dbService.sendMessage(activeConvId, user.id, inputText.trim());
+      setMessages((prev) => [...prev, sent]);
+      setInputText("");
+    } catch (e) {
+      console.error("Error sending message:", e);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const activeConv = conversations.find((c) => c.id === activeConvId);
 
   return (
-    <div className="py-8 md:py-12 bg-neutral-50 min-h-screen">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
+    <div className="py-12 bg-[#FAF7F2] min-h-screen">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
         
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary-50 border border-primary-100 rounded-full text-xs font-semibold text-primary-700">
-              <MessageSquare className="h-3.5 w-3.5" />
-              <span>In-App Messaging</span>
-            </div>
-            <h1 className="text-3xl font-extrabold text-neutral-900 tracking-tight">
-              Conversations
-            </h1>
-            <p className="text-sm text-neutral-500">
-              Communicate securely with item owners and finders without revealing private contact details.
-            </p>
-          </div>
-        </div>
+        {/* Page Title */}
+        <h1 className="text-4xl font-extrabold text-neutral-900 tracking-tight">
+          Messages
+        </h1>
 
-        {/* Safety Tip Banner */}
-        <div className="flex items-center justify-between p-4 bg-amber-50/60 border border-amber-200/60 rounded-2xl text-xs text-amber-900">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck className="h-5 w-5 text-amber-600 shrink-0" />
-            <span>
-              <strong>Safety Reminder:</strong> Never share passwords, OTPs, or financial info. Always meet in public locations for item handovers.
-            </span>
-          </div>
-          <Link href="/safety" className="text-amber-800 font-bold hover:underline shrink-0 ml-2">
-            Safety Tips &rarr;
-          </Link>
-        </div>
-
-        {/* Conversations Container */}
-        <div className="bg-white border border-neutral-100 rounded-3xl p-4 sm:p-6 shadow-sm space-y-4">
+        {/* Master Container: Left sidebar + Right chat pane */}
+        <div className="bg-white border border-[#E5E0D8] rounded flex flex-col md:flex-row overflow-hidden min-h-[580px] shadow-xs">
           
-          {/* Search Box */}
-          {conversations.length > 0 && (
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search conversations by user or item..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 bg-neutral-50 border border-neutral-200 focus:border-primary-500 rounded-xl text-sm focus:outline-none"
-              />
-              <Search className="absolute left-3 top-3 h-4 w-4 text-neutral-400" />
+          {/* Left Column: Conversations List */}
+          <div className="w-full md:w-72 shrink-0 border-r border-[#E5E0D8] bg-[#FAF7F2]/40 flex flex-col">
+            <div className="p-3.5 border-b border-[#E5E0D8] text-[11px] font-mono tracking-wider uppercase text-neutral-500 font-semibold">
+              INBOX ({conversations.length})
             </div>
-          )}
 
-          {/* List of Conversations */}
-          {filteredConversations.length === 0 ? (
-            <EmptyState
-              title="No messages yet."
-              description="Introduce yourself when inquiring about a lost or found item listing."
-              actionLabel="Browse Listings"
-              onAction={() => router.push("/lost")}
-            />
-          ) : (
-            <div className="divide-y divide-neutral-100">
-              {filteredConversations.map((conv) => {
-                const partner = conv.otherParticipant || { id: "unknown", name: "User", memberSince: "Member" };
-                const primaryImg = conv.item?.imageUrl || (conv.item?.images?.[0]?.publicUrl);
+            <div className="flex-1 overflow-y-auto divide-y divide-[#E5E0D8]">
+              {conversations.length === 0 ? (
+                <div className="p-6 text-center text-xs text-neutral-400">
+                  No conversations yet. Messages from item claims will appear here.
+                </div>
+              ) : (
+                conversations.map((conv, idx) => {
+                  const itemNumber = conv.item?.id ? conv.item.id.replace(/\D/g, "").slice(-4) : String(idx + 400).padStart(4, "0");
+                  const isSelected = conv.id === activeConvId;
+                  return (
+                    <button
+                      key={conv.id}
+                      type="button"
+                      onClick={() => handleSelectConv(conv)}
+                      className={`w-full text-left p-4 transition-colors ${
+                        isSelected ? "bg-white border-l-2 border-l-[#18181B]" : "hover:bg-[#FAF7F2]"
+                      }`}
+                    >
+                      <span className="block text-[10px] font-mono tracking-widest text-neutral-500 uppercase">
+                        NO. {itemNumber}
+                      </span>
+                      <p className="font-bold text-neutral-900 text-sm mt-0.5 truncate">
+                        {conv.item?.title || "Item Discussion"}
+                      </p>
+                      <p className="text-xs text-neutral-500 truncate mt-1">
+                        {conv.lastMessage || "Conversation started"}
+                      </p>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
 
-                return (
+          {/* Right Column: Active Conversation */}
+          <div className="flex-1 flex flex-col bg-white">
+            {activeConv ? (
+              <>
+                {/* Header */}
+                <div className="p-4 border-b border-[#E5E0D8] flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="bg-[#18181B] text-white text-[10px] font-bold px-2 py-0.5 tracking-wider uppercase">
+                      {(activeItem?.type || activeItem?.status || "FOUND").toUpperCase()}
+                    </span>
+                    <span className="font-bold text-neutral-900 text-sm">
+                      {activeItem?.title || "Conversation"}
+                    </span>
+                  </div>
+
                   <Link
-                    key={conv.id}
-                    href={`/messages/${conv.id}`}
-                    className="flex items-center justify-between p-4 hover:bg-neutral-50 rounded-2xl transition-colors group cursor-pointer"
+                    href={`/item/${activeItem?.id || ""}`}
+                    className="text-[11px] font-mono tracking-wider uppercase text-neutral-500 hover:text-neutral-900"
                   >
-                    <div className="flex items-center gap-4 min-w-0 flex-1">
-                      {/* Avatar / Item Thumbnail */}
-                      <div className="relative h-12 w-12 rounded-2xl bg-neutral-100 overflow-hidden shrink-0 border border-neutral-200 flex items-center justify-center font-bold text-neutral-700">
-                        {primaryImg ? (
-                          <img src={primaryImg} alt="Item" className="w-full h-full object-cover" />
-                        ) : (
-                          getInitials(partner.name)
-                        )}
-                        {conv.unreadCount && conv.unreadCount > 0 ? (
-                          <span className="absolute -top-1 -right-1 bg-primary-600 text-white text-[10px] font-bold h-5 w-5 rounded-full flex items-center justify-center border-2 border-white">
-                            {conv.unreadCount}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-sm font-bold text-neutral-900 truncate group-hover:text-primary-600 transition-colors">
-                            {partner.name}
-                          </h4>
-                          <span className="text-[10px] text-neutral-400 font-medium shrink-0">
-                            {formatDate(conv.lastMessageAt || conv.createdAt)}
-                          </span>
-                        </div>
-
-                        {conv.item && (
-                          <p className="text-xs font-semibold text-neutral-700 truncate">
-                            Re: {conv.item.title} ({conv.item.category})
-                          </p>
-                        )}
-
-                        <p className={`text-xs truncate ${conv.unreadCount ? "font-bold text-neutral-900" : "text-neutral-500"}`}>
-                          {conv.lastMessage}
-                        </p>
-                      </div>
-                    </div>
-
-                    <ChevronRight className="h-5 w-5 text-neutral-400 group-hover:text-neutral-800 transition-colors ml-3 shrink-0" />
+                    VIEW ITEM &rarr;
                   </Link>
-                );
-              })}
-            </div>
-          )}
+                </div>
+
+                {/* Status Divider */}
+                <div className="py-2.5 bg-[#FAF7F2]/60 border-b border-[#E5E0D8] text-center text-[11px] font-mono tracking-widest text-neutral-500 uppercase">
+                  CLAIM APPROVED · {new Date().toLocaleDateString("en-US", { day: "numeric", month: "short" }).toUpperCase()}
+                </div>
+
+                {/* Message Bubble Feed */}
+                <div className="flex-1 p-6 overflow-y-auto space-y-4">
+                  {messages.length === 0 ? (
+                    <div className="py-12 text-center text-xs font-mono text-neutral-400 uppercase">
+                      Start your conversation below
+                    </div>
+                  ) : (
+                    messages.map((msg) => {
+                      const isMe = msg.senderId === user?.id;
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`flex ${isMe ? "justify-end" : "justify-start"}`}
+                        >
+                          <div
+                            className={`max-w-md p-3.5 rounded text-sm leading-relaxed ${
+                              isMe
+                                ? "bg-[#18181B] text-white"
+                                : "bg-white border border-[#E5E0D8] text-neutral-900"
+                            }`}
+                          >
+                            <p>{msg.message}</p>
+                            <span
+                              className={`block text-[10px] font-mono mt-1 ${
+                                isMe ? "text-neutral-400 text-right" : "text-neutral-500"
+                              }`}
+                            >
+                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Input Bar */}
+                <form onSubmit={handleSendMessage} className="p-4 border-t border-[#E5E0D8] flex items-center gap-3">
+                  <input
+                    type="text"
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    placeholder="Write a message"
+                    className="flex-1 px-4 py-2.5 text-sm bg-white border border-[#E5E0D8] rounded text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isSending || !inputText.trim()}
+                    className="bg-[#18181B] hover:bg-neutral-800 text-white font-medium px-6 py-2.5 rounded text-sm transition-colors disabled:opacity-50"
+                  >
+                    Send
+                  </button>
+                </form>
+              </>
+            ) : (
+              <div className="flex-1 flex items-center justify-center text-xs font-mono text-neutral-400 uppercase">
+                Select a conversation to view messages
+              </div>
+            )}
+          </div>
 
         </div>
 

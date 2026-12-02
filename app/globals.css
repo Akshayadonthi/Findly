@@ -1,60 +1,48 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary-50: #eef9fa;
-  --color-primary-100: #d3f0f3;
-  --color-primary-200: #aae1e6;
-  --color-primary-300: #74cad2;
-  --color-primary-400: #3db0bd;
-  --color-primary-500: #087e8b;
-  --color-primary-600: #066671;
-  --color-primary-700: #05515a;
-  --color-primary-800: #044046;
-  --color-primary-900: #033339;
+  --color-canvas: #faf7f2;
+  --color-charcoal: #18181b;
+  --color-rust: #c83c23;
+  --color-rust-hover: #b3351e;
+  --color-border-warm: #e5e0d8;
+  --color-border-subtle: #eee9e0;
+
+  --color-pastel-sand: #eae3d2;
+  --color-pastel-sage: #d5ddd6;
+  --color-pastel-blue: #d2d9e2;
+  --color-pastel-mauve: #dfd8dd;
+
+  --color-primary-50: #f7f4ee;
+  --color-primary-100: #eae3d2;
+  --color-primary-500: #18181b;
+  --color-primary-600: #000000;
   
-  --color-accent-50: #fff6f2;
-  --color-accent-100: #ffe7dc;
-  --color-accent-200: #ffcdb8;
-  --color-accent-500: #ff6b35;
-  --color-accent-600: #e5521d;
-  --color-accent-700: #cc3e0a;
+  --color-accent-500: #c83c23;
+  --color-accent-600: #b3351e;
 
-  --color-lost-50: #fdf4f4;
-  --color-lost-100: #fbe6e6;
-  --color-lost-500: #d94f4f;
-  --color-lost-600: #c23b3b;
-  --color-lost-700: #a42c2c;
+  --color-lost-50: #fff5f3;
+  --color-lost-500: #c83c23;
+  --color-lost-600: #b3351e;
 
-  --color-found-50: #f1f9f5;
-  --color-found-100: #ddefdf;
-  --color-found-500: #3fae7a;
-  --color-found-600: #319565;
-  --color-found-700: #267a51;
-  
-  --color-success-50: #f1f9f5;
-  --color-success-500: #3fae7a;
-  --color-success-600: #319565;
+  --color-found-500: #18181b;
+  --color-found-600: #000000;
 
-  --color-warning-50: #fffbeb;
-  --color-warning-500: #f59e0b;
-  --color-warning-600: #d97706;
-
-  --color-danger-50: #fdf4f4;
-  --color-danger-500: #d94f4f;
-  --color-danger-600: #c23b3b;
-
-  --color-neutral-50: #f4faf9;
-  --color-neutral-100: #e8f4f2;
-  --color-neutral-200: #d5e7e4;
-  --color-neutral-300: #b2d3ce;
-  --color-neutral-700: #2d4543;
-  --color-neutral-800: #1d312f;
-  --color-neutral-900: #0b1a19;
+  --color-neutral-50: #faf7f2;
+  --color-neutral-100: #f4efe6;
+  --color-neutral-200: #e5e0d8;
+  --color-neutral-300: #d6cfc3;
+  --color-neutral-400: #a39c91;
+  --color-neutral-500: #716b62;
+  --color-neutral-600: #524d45;
+  --color-neutral-700: #38342f;
+  --color-neutral-800: #24211e;
+  --color-neutral-900: #18181b;
 }
 
 :root {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
 }
 
 * {
@@ -63,30 +51,30 @@
 
 html, body {
   scroll-behavior: smooth;
-  background-color: #f4faf9;
-  color: #0b1a19;
+  background-color: #faf7f2;
+  color: #18181b;
+  font-family: var(--font-sans);
 }
 
 /* Custom scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #e8f4f2;
+  background: #faf7f2;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #b2d3ce;
-  border-radius: 4px;
+  background: #d6cfc3;
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #087e8b;
+  background: #18181b;
 }
 
-/* Animation utilities for fallback if reduced motion is preferred */
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-delay: 0s !important;

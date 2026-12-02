@@ -12,9 +12,10 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera, Image as ImageIcon, MapPin, Phone, Check, AlertCircle } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, MapPin, Phone, Check, LogIn } from 'lucide-react-native';
 import { getCurrentUserLocation } from '../../../lib/geo';
 import { mobileDbService } from '../../../lib/db';
+import { useAuth } from '../../../lib/auth-context';
 import { ItemType } from '../../../types';
 import { Colors } from '@/constants/theme';
 
@@ -32,6 +33,7 @@ const CATEGORIES = [
 
 export default function ReportScreen() {
   const router = useRouter();
+  const { user } = useAuth();
 
   const [type, setType] = useState<ItemType>('lost');
   const [title, setTitle] = useState('');
@@ -106,9 +108,14 @@ export default function ReportScreen() {
 
     setSubmitting(true);
     try {
-      const mockReporter = {
-        id: 'mobile-user-' + Date.now().toString(36),
-        name: 'Mobile Reporter',
+      const reporterProfile = user ? {
+        id: user.id,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        memberSince: user.memberSince || 'Member',
+      } : {
+        id: 'guest-' + Date.now().toString(36),
+        name: 'Community Member',
         memberSince: 'Member',
       };
 
@@ -126,11 +133,11 @@ export default function ReportScreen() {
           phoneNumber: whatsappNumber.trim(),
           imageUrl: imageUri || undefined,
         },
-        mockReporter
+        reporterProfile
       );
 
       Alert.alert(
-        'Report Submitted!',
+        'Report Published!',
         `Your ${type} item has been published live to Findly.`,
         [
           {
@@ -156,6 +163,14 @@ export default function ReportScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {/* Auth Banner Prompt if Guest */}
+      {!user && (
+        <TouchableOpacity style={styles.authBanner} onPress={() => router.push('/auth')}>
+          <LogIn size={18} color={Colors.primary} />
+          <Text style={styles.authBannerText}>Sign in to track and manage your reported items</Text>
+        </TouchableOpacity>
+      )}
+
       {/* Selector: Lost vs Found */}
       <Text style={styles.sectionTitle}>1. What are you reporting?</Text>
       <View style={styles.typeToggleRow}>
@@ -304,6 +319,23 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 40,
+  },
+  authBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E8F3F1',
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 12,
+    gap: 10,
+  },
+  authBannerText: {
+    fontSize: 13,
+    color: Colors.primary,
+    fontWeight: '600',
+    flex: 1,
   },
   sectionTitle: {
     fontSize: 16,
