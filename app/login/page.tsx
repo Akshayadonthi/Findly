@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 
-export default function LoginPage() {
+function LoginContent() {
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get("redirect") || "/";
   const { signIn, signInWithGoogle, signInAsDemo } = useAuth();
@@ -181,5 +181,13 @@ export default function LoginPage() {
 
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[85vh] bg-[#FAF7F2] flex items-center justify-center text-xs font-mono text-neutral-400">LOADING...</div>}>
+      <LoginContent />
+    </Suspense>
   );
 }
